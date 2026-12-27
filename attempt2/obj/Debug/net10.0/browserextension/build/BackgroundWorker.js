@@ -3,17 +3,18 @@ import * as s0 from "/framework/dotnet.js";
 import * as s1 from "/framework/dotnet.native.js";
 import * as s2 from "/framework/dotnet.runtime.js";
 import * as s3 from "/framework/blazor.webassembly.js";
-import * as s4 from "/content/JsBind.Net/JsBind.Net.lib.module.js";
-import * as s5 from "/content/Blazor.BrowserExtension/BackgroundWorkerRunner.js";
-import * as s6 from "/content/Blazor.BrowserExtension/Blazor.BrowserExtension.lib.module.js";
-import * as s7 from "/content/Blazor.BrowserExtension/CoreInternal.js";
-import * as s8 from "/content/Blazor.BrowserExtension/lib/browser-polyfill.min.js";
-import * as s9 from "/content/Blazor.BrowserExtension/lib/decode.min.js";
-import * as s10 from "/background.js";
+import * as s4 from "/framework/Microsoft.DotNet.HotReload.WebAssembly.Browser.lib.module.js";
+import * as s5 from "/content/JsBind.Net/JsBind.Net.lib.module.js";
+import * as s6 from "/content/Blazor.BrowserExtension/BackgroundWorkerRunner.js";
+import * as s7 from "/content/Blazor.BrowserExtension/Blazor.BrowserExtension.lib.module.js";
+import * as s8 from "/content/Blazor.BrowserExtension/CoreInternal.js";
+import * as s9 from "/content/Blazor.BrowserExtension/lib/browser-polyfill.min.js";
+import * as s10 from "/content/Blazor.BrowserExtension/lib/decode.min.js";
 import * as s11 from "/offscreen.js";
 import * as s12 from "/timerStorage.js";
+import * as s13 from "/background.js";
 
-const allImports = [["framework/dotnet.js", s0], ["framework/dotnet.native.js", s1], ["framework/dotnet.runtime.js", s2], ["framework/blazor.webassembly.js", s3], ["content/JsBind.Net/JsBind.Net.lib.module.js", s4], ["content/Blazor.BrowserExtension/BackgroundWorkerRunner.js", s5], ["content/Blazor.BrowserExtension/Blazor.BrowserExtension.lib.module.js", s6], ["content/Blazor.BrowserExtension/CoreInternal.js", s7], ["content/Blazor.BrowserExtension/lib/browser-polyfill.min.js", s8], ["content/Blazor.BrowserExtension/lib/decode.min.js", s9], ["background.js", s10], ["offscreen.js", s11], ["timerStorage.js", s12]];
+const allImports = [["framework/dotnet.js", s0], ["framework/dotnet.native.js", s1], ["framework/dotnet.runtime.js", s2], ["framework/blazor.webassembly.js", s3], ["framework/Microsoft.DotNet.HotReload.WebAssembly.Browser.lib.module.js", s4], ["content/JsBind.Net/JsBind.Net.lib.module.js", s5], ["content/Blazor.BrowserExtension/BackgroundWorkerRunner.js", s6], ["content/Blazor.BrowserExtension/Blazor.BrowserExtension.lib.module.js", s7], ["content/Blazor.BrowserExtension/CoreInternal.js", s8], ["content/Blazor.BrowserExtension/lib/browser-polyfill.min.js", s9], ["content/Blazor.BrowserExtension/lib/decode.min.js", s10], ["offscreen.js", s11], ["timerStorage.js", s12], ["background.js", s13]];
 
 const importModule = (requestedModulePath) => {
   let candidateModule;

@@ -1,19 +1,35 @@
-// background.js
+// background.js (Firefox)
 
 let checkInterval = null;
 
-// Listen for timer start messages
-chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+// Sounds: change these paths to match your files in wwwroot
+const alarmAudio = fetch(browser.runtime.getURL("wwwroot/sounds/alarm.mp3"))
+  .then(r => console.log(r.status, r.headers.get("content-type"), r.headers.get("content-length")))
+  .catch(console.error);
+//new Audio("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=").play().catch(console.error);
+const breakpointAudio = new Audio(browser.runtime.getURL("wwwroot/sounds/Breakpoint.mp3"));
+
+const ICON =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+const STORAGE_KEYS = [
+  "timerEndTime",
+  "timerDuration",
+  "isRunning",
+  "remaining",
+  "breakpoints",
+  "triggeredBreakpoints",
+];
+
+// ---------- Messages from popup / pages ----------
+browser.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === "startTimer") {
     const { duration, breakpoints } = request;
 
-    chrome.alarms.clear("pomodoroTimer");
+    browser.alarms.clear("pomodoroTimer");
+    browser.alarms.create("pomodoroTimer", { delayInMinutes: duration / 60 });
 
-    chrome.alarms.create("pomodoroTimer", {
-      delayInMinutes: duration / 60,
-    });
-
-    chrome.storage.local.set({
+    browser.storage.local.set({
       timerEndTime: Date.now() + duration * 1000,
       timerDuration: duration,
       isRunning: true,
@@ -21,9 +37,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       triggeredBreakpoints: [],
     });
 
-    // Start checking breakpoints every second
     startBreakpointChecking();
-
     sendResponse({ success: true });
     return true;
   }
@@ -31,12 +45,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === "pauseTimer") {
     const { remaining, total, breakpoints } = request;
 
-    chrome.alarms.clear("pomodoroTimer");
+    browser.alarms.clear("pomodoroTimer");
     stopBreakpointChecking();
 
-    chrome.storage.local.set({
+    browser.storage.local.set({
       isRunning: false,
-      remaining: remaining,
+      remaining,
       timerDuration: total,
       breakpoints: breakpoints || [],
     });
@@ -46,109 +60,75 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   }
 
   if (request.action === "resetTimer") {
-    chrome.alarms.clear("pomodoroTimer");
+    browser.alarms.clear("pomodoroTimer");
     stopBreakpointChecking();
-    chrome.storage.local.remove([
-      "timerEndTime",
-      "timerDuration",
-      "isRunning",
-      "remaining",
-      "breakpoints",
-      "triggeredBreakpoints",
-    ]);
+    browser.storage.local.remove(STORAGE_KEYS);
     sendResponse({ success: true });
     return true;
   }
 
   if (request.action === "getTimeRemaining") {
-    chrome.storage.local.get(
-      [
-        "timerEndTime",
-        "timerDuration",
-        "isRunning",
-        "remaining",
-        "breakpoints",
-        "triggeredBreakpoints",
-      ],
-      (result) => {
-        if (result.isRunning && result.timerEndTime) {
-          const remaining = Math.max(
-            0,
-            Math.floor((result.timerEndTime - Date.now()) / 1000)
-          );
-          const total = result.timerDuration || remaining;
-
-          sendResponse({
-            remaining,
-            isRunning: true,
-            total: total,
-            breakpoints: result.breakpoints || [],
-          });
-        } else if (result.remaining !== undefined) {
-          const total = result.timerDuration || result.remaining;
-          sendResponse({
-            remaining: result.remaining,
-            isRunning: false,
-            total: total,
-            breakpoints: result.breakpoints || [],
-          });
-        } else {
-          sendResponse({
-            remaining: 0,
-            isRunning: false,
-            total: 0,
-            breakpoints: [],
-          });
-        }
-      }
-    );
-    return true;
-  }
-
-  if (request.action === "playSound") {
-    return false;
-  }
-});
-
-// Start periodic breakpoint checking
-function startBreakpointChecking() {
-  stopBreakpointChecking(); // Clear any existing interval
-
-  checkInterval = setInterval(() => {
-    chrome.storage.local.get(
-      [
-        "timerEndTime",
-        "timerDuration",
-        "isRunning",
-        "breakpoints",
-        "triggeredBreakpoints",
-      ],
-      (result) => {
-        if (!result.isRunning || !result.timerEndTime) {
-          stopBreakpointChecking();
-          return;
-        }
-
+    browser.storage.local.get(STORAGE_KEYS).then((result) => {
+      if (result.isRunning && result.timerEndTime) {
         const remaining = Math.max(
           0,
           Math.floor((result.timerEndTime - Date.now()) / 1000)
         );
-        const total = result.timerDuration;
-
-        if (remaining <= 0) {
-          stopBreakpointChecking();
-          return;
-        }
-
-        checkBreakpoints(
+        sendResponse({
           remaining,
-          total,
-          result.breakpoints || [],
-          result.triggeredBreakpoints || []
-        );
+          isRunning: true,
+          total: result.timerDuration || remaining,
+          breakpoints: result.breakpoints || [],
+        });
+      } else if (result.remaining !== undefined) {
+        sendResponse({
+          remaining: result.remaining,
+          isRunning: false,
+          total: result.timerDuration || result.remaining,
+          breakpoints: result.breakpoints || [],
+        });
+      } else {
+        sendResponse({
+          remaining: 0,
+          isRunning: false,
+          total: 0,
+          breakpoints: [],
+        });
       }
+    });
+    return true;
+  }
+});
+
+// ---------- Breakpoint checking ----------
+function startBreakpointChecking() {
+  stopBreakpointChecking();
+
+  checkInterval = setInterval(async () => {
+    const result = await browser.storage.local.get(STORAGE_KEYS);
+
+    if (!result.isRunning || !result.timerEndTime) {
+      stopBreakpointChecking();
+      return;
+    }
+
+    const remaining = Math.max(
+      0,
+      Math.floor((result.timerEndTime - Date.now()) / 1000)
     );
-  }, 1000); // Check every second
+
+    if (remaining <= 0) {
+      stopBreakpointChecking();
+      return;
+    }
+
+    checkBreakpoints(
+      remaining,
+      result.timerDuration,
+      result.breakpoints || [],
+      result.triggeredBreakpoints || []
+    );
+  }, 1000);
 }
 
 function stopBreakpointChecking() {
@@ -158,164 +138,84 @@ function stopBreakpointChecking() {
   }
 }
 
-// Check and trigger breakpoints
-function checkBreakpoints(
-  remainingSeconds,
-  totalSeconds,
-  breakpoints,
-  triggeredBreakpoints
-) {
+function checkBreakpoints(remainingSeconds, totalSeconds, breakpoints, triggeredBreakpoints) {
   if (!breakpoints || breakpoints.length === 0) return;
 
-  // Calculate percentage REMAINING
   const percentRemaining = (remainingSeconds / totalSeconds) * 100;
-  const percentComplete =
-    ((totalSeconds - remainingSeconds) / totalSeconds) * 100;
-
-  console.log(
-    `Timer: ${remainingSeconds}s / ${totalSeconds}s | Complete: ${percentComplete.toFixed(
-      1
-    )}% | Remaining: ${percentRemaining.toFixed(1)}%`
-  );
-  console.log(`Breakpoints:`, breakpoints, `Triggered:`, triggeredBreakpoints);
 
   breakpoints.forEach((breakpointPercent) => {
-    // Check if remaining percentage has dropped to or below the breakpoint
-    // and haven't triggered it yet
     if (
       percentRemaining <= breakpointPercent &&
       !triggeredBreakpoints.includes(breakpointPercent)
     ) {
       console.log(
-        `✓ BREAKPOINT TRIGGERED at ${breakpointPercent}% remaining (actual: ${percentRemaining.toFixed(
-          1
-        )}% left)`
+        `BREAKPOINT at ${breakpointPercent}% remaining (actual ${percentRemaining.toFixed(1)}%)`
       );
 
-      // Mark this breakpoint as triggered
       triggeredBreakpoints.push(breakpointPercent);
-      chrome.storage.local.set({ triggeredBreakpoints });
+      browser.storage.local.set({ triggeredBreakpoints });
 
-      // Play sound
       playBreakpointSound();
-
-      // Show notification
       showBreakpointNotification(breakpointPercent);
     }
   });
 }
 
-// Listen for alarm
-chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === "pomodoroTimer") {
-    console.log("Timer alarm fired!");
+// ---------- Timer finished ----------
+browser.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name !== "pomodoroTimer") return;
 
-    stopBreakpointChecking();
+  console.log("Timer alarm fired!");
+  stopBreakpointChecking();
 
-    // Update storage
-    chrome.storage.local.set({
-      isRunning: false,
-      remaining: 0,
-    });
+  browser.storage.local.set({ isRunning: false, remaining: 0 });
 
-    // Show notification
-    showNotification();
-
-    // Play sound
-    playAlarmSound();
-  }
+  showNotification();
+  playAlarmSound();
 });
 
+// ---------- Notifications ----------
 function showNotification() {
-  console.log("showNotification called");
-
-  chrome.notifications
+  browser.notifications
     .create({
       type: "basic",
-      iconUrl:
-        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      iconUrl: ICON,
       title: "Pomodoro Timer",
       message: "Time's up! Take a break!",
     })
-    .then((notificationId) => {
-      console.log("Notification created successfully:", notificationId);
-    })
-    .catch((error) => {
-      console.error("Notification creation failed:", error);
-    });
+    .then((id) => console.log("Notification created:", id))
+    .catch((e) => console.error("Notification failed:", e));
+
+    console.log(browser.runtime.getURL("sounds/alarm.mp3"));
 }
 
 function showBreakpointNotification(percentage) {
-  chrome.notifications
+  browser.notifications
     .create({
       type: "basic",
-      iconUrl:
-        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      iconUrl: ICON,
       title: "Breakpoint Reached!",
       message: `${percentage}% of time remaining!`,
     })
-    .then((notificationId) => {
-      console.log(`Breakpoint notification created: ${percentage}%`);
-    })
-    .catch((error) => {
-      console.error("Breakpoint notification failed:", error);
-    });
+    .then(() => console.log(`Breakpoint notification: ${percentage}%`))
+    .catch((e) => console.error("Breakpoint notification failed:", e));
 }
 
+// ---------- Sound (plays directly; Firefox background has a DOM) ----------
 function playAlarmSound() {
   console.log("playAlarmSound called");
-
-  chrome.offscreen
-    .createDocument({
-      url: "offscreen.html",
-      reasons: ["AUDIO_PLAYBACK"],
-      justification: "Play timer completion sound",
-    })
-    .then(() => {
-      console.log("Offscreen document created");
-      setTimeout(() => {
-        chrome.runtime.sendMessage({ action: "playSound" }).catch((error) => {
-          console.log("Sound message sent (channel may have closed)");
-        });
-      }, 300);
-    })
-    .catch((error) => {
-      if (error.message && error.message.includes("Only a single offscreen")) {
-        console.log("Offscreen document already exists");
-        chrome.runtime.sendMessage({ action: "playSound" }).catch((error) => {
-          console.log("Sound message sent (channel may have closed)");
-        });
-      } else {
-        console.error("Error creating offscreen document:", error);
-      }
-    });
+  alarmAudio.currentTime = 0;
+  alarmAudio
+    .play()
+    .then(() => console.log("Alarm played"))
+    .catch((e) => console.error("Alarm play failed:", e));
 }
 
 function playBreakpointSound() {
   console.log("playBreakpointSound called");
-
-  chrome.offscreen
-    .createDocument({
-      url: "offscreen.html",
-      reasons: ["AUDIO_PLAYBACK"],
-      justification: "Play breakpoint sound",
-    })
-    .then(() => {
-      setTimeout(() => {
-        chrome.runtime
-          .sendMessage({ action: "playBreakpointSound" })
-          .catch(() => {
-            console.log("Breakpoint sound message sent");
-          });
-      }, 300);
-    })
-    .catch((error) => {
-      if (error.message && error.message.includes("Only a single offscreen")) {
-        chrome.runtime
-          .sendMessage({ action: "playBreakpointSound" })
-          .catch(() => {
-            console.log("Breakpoint sound message sent");
-          });
-      }
-    });
+  breakpointAudio.currentTime = 0;
+  breakpointAudio
+    .play()
+    .then(() => console.log("Breakpoint sound played"))
+    .catch((e) => console.error("Breakpoint play failed:", e));
 }

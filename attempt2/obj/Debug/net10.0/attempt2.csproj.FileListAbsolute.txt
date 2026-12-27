@@ -676,3 +676,6 @@
 /Users/colef/eclipse-workspace/eclipse-personal/redTomato/attempt2/bin/Debug/net10.0/wwwroot/offscreen.html
 /Users/colef/eclipse-workspace/eclipse-personal/redTomato/attempt2/bin/Debug/net10.0/wwwroot/offscreen.js
 /Users/colef/eclipse-workspace/eclipse-personal/redTomato/attempt2/bin/Debug/net10.0/wwwroot/css/timer.css
+/Users/colef/eclipse-workspace/eclipse-personal/redTomato/attempt2/obj/Debug/net10.0/hotreload/Microsoft.DotNet.HotReload.WebAssembly.Browser.lib.module.js
+/Users/colef/eclipse-workspace/eclipse-personal/redTomato/attempt2/bin/Debug/net10.0/wwwroot/sounds/Alarm.mp3
+/Users/colef/eclipse-workspace/eclipse-personal/redTomato/attempt2/bin/Debug/net10.0/wwwroot/sounds/Breakpoint.mp3
