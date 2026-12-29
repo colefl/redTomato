@@ -1,0 +1,17 @@
+{
+    "manifest_version": 3,
+    "name": "pommodorro timer",
+    "version": "1.0",
+
+    "description": "Makes breakpoints for the user to use which helps them study better",
+
+    "browser_specific_settings": {
+        "gecko": {
+        "id": "attempt3@yourdomain.example",
+        "strict_min_version": "115.0"
+        }
+    },
+    "action": {
+        "default_popup": "popup.html"
+    }
+}
